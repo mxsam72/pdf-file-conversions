@@ -1,0 +1,55 @@
+name: Drive PDF conversion
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [pilot, bulk]
+        default: pilot
+        required: true
+      reviewed:
+        description: 'Reviewed pilot ID for bulk'
+        type: string
+      confirmed:
+        description: 'Checked arrows, text, warranty and returns on Android, iPhone and desktop'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: drive-pdfs
+  cancel-in-progress: false
+jobs:
+  process:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m unittest discover
+      - name: Process private Drive folders
+        env:
+          CONFIG: ${{ secrets.PDF_RCLONE_CONFIG }}
+          MODE: ${{ inputs.mode }}
+          REVIEWED: ${{ inputs.reviewed }}
+          CONFIRMED: ${{ inputs.confirmed }}
+        run: |
+          set -eu
+          test -n "$CONFIG" || { echo 'Missing PDF_RCLONE_CONFIG'; exit 1; }
+          umask 077
+          export RCLONE_CONFIG="$RUNNER_TEMP/pdf.conf"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$CONFIG" > "$RCLONE_CONFIG"
+          unset CONFIG
+          flags=()
+          if [[ "$CONFIRMED" == true ]]; then flags+=(--confirmed); fi
+          python drive_bulk.py pdfdrive: "$MODE" --reviewed "$REVIEWED" "${flags[@]}"
