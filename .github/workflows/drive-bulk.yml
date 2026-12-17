@@ -10,6 +10,9 @@ on:
       reviewed:
         description: 'Reviewed pilot ID for bulk'
         type: string
+      resume:
+        description: 'Optional prior bulk-ID/summary or bulk-ID/checkpoint-N'
+        type: string
       confirmed:
         description: 'Checked arrows, text, warranty and returns on Android, iPhone and desktop'
         type: boolean
@@ -40,6 +43,7 @@ jobs:
         env:
           CONFIG: ${{ secrets.PDF_RCLONE_CONFIG }}
           MODE: ${{ inputs.mode }}
+          RESUME: ${{ inputs.resume }}
           REVIEWED: ${{ inputs.reviewed }}
           CONFIRMED: ${{ inputs.confirmed }}
         run: |
@@ -52,4 +56,4 @@ jobs:
           unset CONFIG
           flags=()
           if [[ "$CONFIRMED" == true ]]; then flags+=(--confirmed); fi
-          python drive_bulk.py pdfdrive: "$MODE" --reviewed "$REVIEWED" "${flags[@]}"
+          python drive_bulk.py pdfdrive: "$MODE" --reviewed "$REVIEWED" --resume "$RESUME" "${flags[@]}"
